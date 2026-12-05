@@ -236,7 +236,8 @@ function limpiarPalabra(s) {
   return s
     .replace(/\[\[|\]\]/g, '')
     .replace(/\(.*?\)/g, '')
-    .replace(/[.;:·•]+$/g, '')
+    .replace(/[«»"“”„‘’'`´¿?¡!*\[\]]/g, '') // comillas y signos sueltos
+    .replace(/^[\s\-–—.;:·•]+|[\s\-–—.;:·•]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
