@@ -11,11 +11,30 @@ const FUENTES = {
   wrdef:  w => `https://www.wordreference.com/definicion/${enc(w)}`, // Espasa (vía WordReference)
   wrsin:  w => `https://www.wordreference.com/sinonimos/${enc(w)}`,
   sincom: w => `https://www.sinonimos.com/sinonimo.php?palabra=${enc(w)}`,
-  moliner:w => `https://elmariamoliner.es/?lema=${enc(w)}`,           // María Moliner (elmariamoliner.es)
   wikt:   w => `https://es.wiktionary.org/w/api.php?action=parse&format=json&prop=wikitext&redirects=1&page=${enc(w)}`,
 };
 
 const PALABRA = /^[\p{L}\p{M}][\p{L}\p{M} '’\-]{0,59}$/u;
+
+// María Moliner (elmariamoliner.es): los datos están en ficheros JSON por las dos primeras letras.
+// Se filtra aquí para enviar al navegador solo las entradas de la palabra buscada.
+function claveMoliner(t) {
+  const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const e = t[0].toLowerCase(), o = n[1];
+  return o && /[a-z]/.test(o) ? e + o : e;
+}
+async function moliner(p) {
+  const destino = `https://elmariamoliner.es/data/v1/${encodeURIComponent(claveMoliner(p))}.json`;
+  try {
+    const r = await fetch(destino, { signal: AbortSignal.timeout(9000), cf: { cacheTtl: 60 * 60 * 24 * 30, cacheEverything: true } });
+    if (!r.ok) return Response.json({ entradas: [] }, { status: r.status === 404 ? 200 : 502 });
+    const datos = await r.json();
+    const entradas = (Array.isArray(datos) ? datos : []).filter(x => x && typeof x.lema === 'string' && x.lema.toLowerCase() === p);
+    return Response.json({ entradas }, { headers: { 'Cache-Control': 'public, max-age=86400' } });
+  } catch (e) {
+    return Response.json({ error: e.message }, { status: 502 });
+  }
+}
 
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
@@ -24,6 +43,10 @@ export async function onRequestGet({ request }) {
   const comoTexto = url.searchParams.has('texto'); // diagnóstico: devuelve el código fuente tal cual
 
   let destino;
+  if (f === 'moliner') {
+    if (!PALABRA.test(p)) return new Response('palabra no válida', { status: 400 });
+    return moliner(p);
+  }
   if (f === 'molruta') {
     // Diagnóstico: recursos del propio elmariamoliner.es (scripts, API) para estudiar cómo carga las entradas
     const r = url.searchParams.get('r') || '';

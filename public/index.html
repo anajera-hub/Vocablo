@@ -231,7 +231,9 @@ const html = t => new DOMParser().parseFromString(t, 'text/html');
 
 /* ---------- Limpieza de listas de palabras ---------- */
 function limpiarPalabra(s) {
-  return String(s || '')
+  s = String(s || '').split(',')[0]; // «conocido, conocida» → «conocido»
+  if (/^\p{Lu}\p{Ll}/u.test(s.trim())) s = s.trim().replace(/^\p{Lu}/u, c => c.toLowerCase());
+  return s
     .replace(/\[\[|\]\]/g, '')
     .replace(/\(.*?\)/g, '')
     .replace(/[.;:·•]+$/g, '')
@@ -308,31 +310,20 @@ function analizarDpd(res, palabra) {
   if (res.status === 404) return { hay: false };
   if (!res.ok || !res.texto) return null;
   const doc = html(res.texto);
-  doc.querySelectorAll('script, style, noscript, nav, header, footer, form, button, svg, img, iframe, dialog').forEach(n => n.remove());
+  doc.querySelectorAll('script, style, noscript, nav, form, button, svg, img, iframe, dialog, .compartir, p.o').forEach(n => n.remove());
   const objetivo = norm(palabra);
-  // Buscamos un encabezado o lema que empiece por la palabra
-  const candidatos = [...doc.querySelectorAll('h1, h2, h3, h4, [class*="lema"], [class*="entrada"] b, [class*="entry"] b, article b, article strong')];
-  const cab = candidatos.find(el => {
-    const t = norm(el.textContent);
-    return t && t.length < 120 && (t === objetivo || t.startsWith(objetivo + ' ') || t.startsWith(objetivo + '(') || t.startsWith(objetivo + '.') || t.startsWith(objetivo + ','));
-  });
-  if (!cab) return { hay: false };
-  // Subimos hasta un contenedor con texto suficiente
-  let cont = cab;
-  while (cont.parentElement && cont.parentElement !== doc.body && cont.textContent.trim().length < cab.textContent.trim().length + 80) cont = cont.parentElement;
-  const frag = sanear(cont);
-  // Quitamos la cita bibliográfica y restos de la página
-  frag.querySelectorAll('p, div, li').forEach(el => {
-    const t = el.textContent;
-    if (t.length < 500 && /(Asociación de Academias de la Lengua Española:|Buscador general|\[Consulta:|Dudas rápidas)/.test(t)) el.remove();
-  });
-  const texto = frag.textContent.trim();
-  if (texto.length < 30) return { hay: false };
-  return { hay: true, nodo: frag };
+  let entradas = [...doc.querySelectorAll('entry')];
+  const propias = entradas.filter(e => norm(e.getAttribute('key') || e.getAttribute('header') || '') === objetivo);
+  if (propias.length) entradas = propias;
+  if (!entradas.length) return { hay: false };
+  const raiz = document.createElement('div');
+  entradas.forEach(e => raiz.appendChild(sanear(e)));
+  if (raiz.textContent.trim().length < 30) return { hay: false };
+  return { hay: true, nodo: raiz };
 }
 
 function sanear(origen) {
-  const PERMITIDAS = new Set(['P', 'I', 'EM', 'B', 'STRONG', 'SUP', 'SUB', 'UL', 'OL', 'LI', 'BR', 'SMALL', 'DIV', 'SPAN', 'BLOCKQUOTE']);
+  const PERMITIDAS = new Set(['SECTION', 'P', 'I', 'EM', 'B', 'STRONG', 'SUP', 'SUB', 'UL', 'OL', 'LI', 'BR', 'SMALL', 'DIV', 'SPAN', 'BLOCKQUOTE']);
   const raiz = document.createElement('div');
   (function copiar(desde, hacia) {
     desde.childNodes.forEach(n => {
@@ -350,7 +341,7 @@ function sanear(origen) {
         } else copiar(n, hacia);
         return;
       }
-      if (/^H[1-6]$/.test(tag)) {
+      if (/^H[1-6]$/.test(tag) || tag === 'HEADER') {
         const p = document.createElement('p'); p.className = 'lema-dpd'; copiar(n, p); hacia.appendChild(p); return;
       }
       if (PERMITIDAS.has(tag)) { const e = document.createElement(tag); copiar(n, e); hacia.appendChild(e); return; }
@@ -361,23 +352,24 @@ function sanear(origen) {
 }
 
 /* --- María Moliner (elmariamoliner.es, 1.ª ed. 1966-67) --- */
-function analizarMoliner(res, palabra) {
+function analizarMoliner(res) {
   if (!res.ok || !res.texto) return null;
-  const doc = html(res.texto);
-  doc.querySelectorAll('script, style, noscript, nav, header, footer, form, button, svg, img, iframe, dialog').forEach(n => n.remove());
-  const objetivo = norm(palabra);
-  const cab = [...doc.querySelectorAll('h1, h2, h3, h4, b, strong, [class*="lema"], [class*="entry"] > :first-child')].find(el => {
-    const t = norm(el.textContent).replace(/[.,:;]+$/, '');
-    return t && t.length < 80 && (t === objetivo || t.startsWith(objetivo + ' ') || t.startsWith(objetivo + ',') || t.startsWith(objetivo + ' ('));
-  });
-  if (!cab) return null;
-  let cont = cab;
-  while (cont.parentElement && cont.parentElement !== doc.body && cont.textContent.trim().length < cab.textContent.trim().length + 80) cont = cont.parentElement;
-  const nodo = sanear(cont);
-  nodo.querySelectorAll('p, div').forEach(el => { if (/Sin ánimo de lucro|errores de OCR|Descarga el dataset/i.test(el.textContent) && el.textContent.length < 400) el.remove(); });
-  if (nodo.textContent.trim().length < 30) return null;
-  nodo.className = 'dpd';
-  return { fuente: 'María Moliner · Diccionario de uso del español, 1.ª ed. (elmariamoliner.es)', nodo };
+  let j; try { j = JSON.parse(res.texto); } catch { return null; }
+  const ents = (j && j.entradas) || [];
+  if (!ents.length) return { hay: false, sin: [] };
+  const sin = [];
+  const entradas = ents.map(e => {
+    const acep = [];
+    (e.acepciones || []).forEach(a => {
+      if (a.sinonimos) sin.push(...partir(String(a.sinonimos).replace(/^\s*(sin[oó]nimos?|⇒|=)\s*:?/i, '')));
+      const ej = a.ejemplos ? [String(a.ejemplos)] : [];
+      if (a.definicion) acep.push({ n: acep.length + 1, marcas: '', texto: String(a.definicion), ej });
+      (a.sub_acepciones || []).forEach(sa => { if (sa && sa.definicion) acep.push({ n: null, marcas: '', texto: '· ' + sa.definicion, ej: [] }); });
+    });
+    return { lema: e.lema + (e.homologo && ents.length > 1 ? ' (' + e.homologo + ')' : ''), etim: '', acep };
+  }).filter(e => e.acep.length);
+  if (!entradas.length) return { hay: false, sin };
+  return { hay: true, fuente: 'María Moliner · Diccionario de uso del español, 1.ª ed. 1966-67 (elmariamoliner.es)', entradas, sin };
 }
 
 /* --- Espasa vía WordReference (definición) --- */
@@ -469,6 +461,13 @@ function analizarSinCom(res) {
   if (!res.ok || !res.texto) return { sin, ant };
   const doc = html(res.texto);
   const porClase = (sel) => [...doc.querySelectorAll(sel)].map(a => limpiarPalabra(a.textContent));
+  if (doc.querySelector('.defbox a')) {
+    doc.querySelectorAll('.defbox').forEach(box => {
+      const esAnt = /ant[oó]nimo/i.test((box.previousElementSibling || {}).textContent || '') || /ant[oó]nimo/i.test(box.className);
+      box.querySelectorAll('a').forEach(a => (esAnt ? ant : sin).push(limpiarPalabra(a.textContent)));
+    });
+    return { sin, ant };
+  }
   if (doc.querySelector('a.sinonimo, a.antonimo')) {
     sin.push(...porClase('a.sinonimo')); ant.push(...porClase('a.antonimo'));
     return { sin, ant };
@@ -550,6 +549,7 @@ async function buscar(entrada, apilar = true) {
   const pWrSin = traer('wrsin', w);
   const pSinCom = traer('sincom', w);
   const pWikt = traer('wikt', w);
+  const pMol = traer('moliner', w).then(analizarMoliner).catch(() => null);
 
   /* Significado + otro diccionario */
   const tareaDle = (async () => {
@@ -569,14 +569,14 @@ async function buscar(entrada, apilar = true) {
       // Otro diccionario
       const otro = $('#d-otro'); otro.hidden = false;
       const co = $('#c-otro'); estado('#c-otro', CARGA);
-      let alt = analizarMoliner(await traer('moliner', w), w);
-      diagParse('moliner', alt ? 'entrada encontrada' : 'sin entrada reconocible');
+      const mol = await pMol;
+      let alt = mol && mol.hay ? mol : null;
       if (!alt) alt = analizarWrDef(await traer('wrdef', w));
       if (!alt) alt = analizarWiktDef(await pWikt);
       if (!vigente()) return dle;
       if (alt) {
         co.innerHTML = `<p class="origen">${esc(alt.fuente)}</p>`;
-        if (alt.nodo) co.appendChild(alt.nodo);
+        if (alt.entradas) { const d = document.createElement('div'); pintarEntradas(d, alt.entradas); co.appendChild(d); }
         else { const d = document.createElement('div'); pintarEntradas(d, [{ lema: '', etim: '', acep: alt.acep }]); co.appendChild(d); }
         estado('#c-otro', '');
       } else {
@@ -598,18 +598,21 @@ async function buscar(entrada, apilar = true) {
 
   /* Sinónimos y antónimos */
   (async () => {
-    const [dle, wr, sc, wk] = await Promise.all([
+    const [dle, wr, sc, wk, mol] = await Promise.all([
       tareaDle.catch(() => null),
       pWrSin.then(analizarWrSin).catch(() => ({ sin: [], ant: [] })),
       pSinCom.then(analizarSinCom).catch(() => ({ sin: [], ant: [] })),
       pWikt.then(r => analizarWiktSin(r, w)).catch(() => ({ sin: [], ant: [] })),
+      pMol,
     ]);
     if (!vigente()) return;
     const rae = (dle && dle.hay) ? dle : { sin: [], ant: [] };
     diagParse('wrsin', `${wr.sin.length} sin., ${wr.ant.length} ant.`);
     diagParse('sincom', `${sc.sin.length} sin., ${sc.ant.length} ant.`);
     diagParse('wikt', `${wk.sin.length} sin., ${wk.ant.length} ant.`);
-    const sin = fusionar([rae.sin, wr.sin, sc.sin, wk.sin], w);
+    const molSin = (mol && mol.sin) || [];
+    diagParse('moliner', mol ? `${mol.hay ? 'con' : 'sin'} entrada, ${molSin.length} sin.` : 'sin respuesta');
+    const sin = fusionar([rae.sin, molSin, wr.sin, sc.sin, wk.sin], w);
     const sinSet = new Set(sin.map(x => x.toLowerCase()));
     const ant = fusionar([rae.ant, wr.ant, sc.ant, wk.ant], w).filter(x => !sinSet.has(x.toLowerCase()));
     const c = $('#c-sin');
