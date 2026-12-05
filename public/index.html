@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vocablo</title>
+<meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1a18" media="(prefers-color-scheme: dark)">
+<style>
+  :root {
+    --papel: #f7f4ee;
+    --tinta: #1f1d1a;
+    --tenue: #6f6a62;
+    --linea: #dcd5c8;
+    --acento: #7a2a22;
+    --acento-suave: rgba(122, 42, 34, .08);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Book Antiqua", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --papel: #1b1a18; --tinta: #e9e4da; --tenue: #9b958a; --linea: #38352f;
+      --acento: #d9897d; --acento-suave: rgba(217, 137, 125, .10);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--papel); color: var(--tinta);
+    font-family: var(--serif); font-size: 18px; line-height: 1.55;
+  }
+  .envoltura { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+
+  /* Cabecera y búsqueda */
+  header {
+    position: sticky; top: 0; z-index: 5; background: var(--papel);
+    padding: max(14px, env(safe-area-inset-top)) 0 14px; border-bottom: 1px solid var(--linea);
+  }
+  .cab { max-width: 760px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 16px; }
+  .marca { font-variant: small-caps; letter-spacing: .08em; font-size: 20px; color: var(--tinta); text-decoration: none; white-space: nowrap; }
+  form { flex: 1; display: flex; align-items: center; border-bottom: 1.5px solid var(--tinta); }
+  form svg { flex: none; color: var(--tenue); }
+  input[type=search] {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--tinta);
+    font: inherit; font-size: 20px; padding: 6px 8px; outline: none;
+  }
+  input[type=search]::-webkit-search-cancel-button { display: none; }
+  button.limpiar { border: 0; background: none; color: var(--tenue); padding: 4px; cursor: pointer; display: none; }
+  form.con-texto button.limpiar { display: inline-flex; }
+
+  /* Lema buscado */
+  .lema { margin: 34px 0 8px; }
+  .lema h1 { font-weight: normal; font-size: 40px; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+  .lema .nota { font-family: var(--sans); font-size: 13px; color: var(--tenue); margin-top: 6px; min-height: 1em; }
+
+  /* Apartados plegables */
+  details { border-bottom: 1px solid var(--linea); }
+  details[hidden] { display: none; }
+  summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: flex; align-items: center; gap: 10px; padding: 16px 0;
+    font-family: var(--sans); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue);
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary .chev { transition: transform .15s ease; flex: none; }
+  details[open] summary .chev { transform: rotate(90deg); }
+  summary .estado { margin-left: auto; letter-spacing: 0; text-transform: none; font-size: 12px; }
+  summary:hover { color: var(--tinta); }
+  .cuerpo { padding: 0 0 22px; }
+
+  /* Definiciones */
+  .entrada + .entrada { margin-top: 22px; }
+  .entrada h2 { font-size: 22px; font-weight: 600; margin: 0 0 2px; }
+  .entrada .etim { color: var(--tenue); font-size: 15px; margin: 0 0 10px; }
+  ol.acep { list-style: none; padding: 0; margin: 0; }
+  ol.acep li { padding: 5px 0 5px 2.2em; text-indent: -2.2em; }
+  .num { display: inline-block; width: 2.2em; text-indent: 0; color: var(--acento); font-variant-numeric: tabular-nums; }
+  .marcas { font-style: italic; color: var(--tenue); }
+  .ej { display: block; text-indent: 0; font-style: italic; color: var(--tenue); font-size: 16px; margin-top: 2px; }
+  .vacio { color: var(--tenue); font-style: italic; margin: 0; }
+  .aviso { font-family: var(--sans); font-size: 13px; color: var(--tenue); margin: 12px 0 0; }
+  .origen { font-family: var(--sans); font-size: 12px; color: var(--tenue); margin: 0 0 12px; letter-spacing: .02em; }
+
+  /* DPD */
+  .dpd p { margin: 0 0 .7em; }
+  .dpd .lema-dpd { font-weight: 600; }
+  .dpd ul, .dpd ol { padding-left: 1.3em; }
+
+  /* Sinónimos y antónimos */
+  h3.sub { font-family: var(--sans); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--tenue); font-weight: 500; margin: 4px 0 10px; }
+  h3.sub + .palabras { margin-bottom: 24px; }
+  .palabras { display: flex; flex-wrap: wrap; gap: 6px 6px; margin: 0; padding: 0; list-style: none; }
+  a.pal {
+    display: inline-block; padding: 3px 10px; border-radius: 3px; border: 1px solid var(--linea);
+    color: var(--tinta); text-decoration: none; font-size: 17px; line-height: 1.4;
+  }
+  a.pal:hover, a.pal:focus-visible { border-color: var(--acento); background: var(--acento-suave); color: var(--acento); outline: none; }
+  a.enl { color: var(--acento); text-decoration: none; border-bottom: 1px solid currentColor; }
+
+  /* Carga */
+  .cargando { display: inline-flex; gap: 4px; }
+  .cargando i { width: 5px; height: 5px; border-radius: 50%; background: var(--tenue); opacity: .3; animation: lat 1s infinite ease-in-out; }
+  .cargando i:nth-child(2) { animation-delay: .15s; } .cargando i:nth-child(3) { animation-delay: .3s; }
+  @keyframes lat { 0%,100% { opacity: .2 } 50% { opacity: .9 } }
+
+  .portada { margin-top: 60px; color: var(--tenue); font-style: italic; text-align: center; }
+
+  /* Diagnóstico (?diag=1) */
+  #diag { margin-top: 40px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--tenue); }
+  #diag table { border-collapse: collapse; width: 100%; }
+  #diag td { border-top: 1px solid var(--linea); padding: 4px 6px; vertical-align: top; }
+
+  @media (max-width: 520px) {
+    body { font-size: 17px; }
+    .marca { display: none; }
+    .lema h1 { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="cab">
+    <a class="marca" href="./">Vocablo</a>
+    <form id="f" role="search" autocomplete="off">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+      <input id="q" type="search" name="p" placeholder="Buscar una palabra" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Palabra">
+      <button class="limpiar" type="button" id="limpiar" aria-label="Borrar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </form>
+  </div>
+</header>
+
+<main class="envoltura">
+  <p class="portada" id="portada">Escriba una palabra y pulse Intro.</p>
+
+  <div id="resultado" hidden>
+    <div class="lema"><h1 id="titulo"></h1><div class="nota" id="nota"></div></div>
+
+    <details data-k="sig" open>
+      <summary>__CHEV__<span>Significado · DLE</span><span class="estado"></span></summary>
+      <div class="cuerpo" id="c-sig"></div>
+    </details>
+
+    <details data-k="otro" open hidden id="d-otro">
+      <summary>__CHEV__<span>Otro diccionario</span><span class="estado"></span></summary>
+      <div class="cuerpo" id="c-otro"></div>
+    </details>
+
+    <details data-k="dpd" open>
+      <summary>__CHEV__<span>Panhispánico de dudas</span><span class="estado"></span></summary>
+      <div class="cuerpo dpd" id="c-dpd"></div>
+    </details>
+
+    <details data-k="sin" open>
+      <summary>__CHEV__<span>Sinónimos y antónimos</span><span class="estado"></span></summary>
+      <div class="cuerpo" id="c-sin"></div>
+    </details>
+  </div>
+
+  <div id="diag" hidden></div>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const CHEV = '<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+document.querySelectorAll('summary').forEach(s => s.innerHTML = s.innerHTML.replace('__CHEV__', CHEV));
+
+const $ = s => document.querySelector(s);
+const API = '/api/fuente';
+const CARGA = '<span class="cargando" aria-label="Consultando"><i></i><i></i><i></i></span>';
+const DIAG = new URLSearchParams(location.search).has('diag');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/* ---------- Estado de los desplegables (se recuerda) ---------- */
+let abiertos = {};
+try { abiertos = JSON.parse(localStorage.getItem('vocablo.abiertos') || '{}'); } catch {}
+document.querySelectorAll('details[data-k]').forEach(d => {
+  const k = d.dataset.k;
+  if (k in abiertos) d.open = abiertos[k];
+  d.addEventListener('toggle', () => {
+    abiertos[k] = d.open;
+    try { localStorage.setItem('vocablo.abiertos', JSON.stringify(abiertos)); } catch {}
+  });
+});
+
+/* ---------- Diagnóstico ---------- */
+const diagFilas = [];
+function diag(fuente, estado, bytes, ms, extra = '') {
+  if (!DIAG) return;
+  diagFilas.push([fuente, estado, bytes, Math.round(ms) + ' ms', extra]);
+  const el = $('#diag'); el.hidden = false;
+  el.innerHTML = '<table>' + diagFilas.map(f => '<tr>' + f.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('') + '</table>';
+}
+function diagParse(fuente, txt) { if (DIAG) diag(fuente, 'análisis', '', 0, txt); }
+
+/* ---------- Acceso a fuentes ---------- */
+const memo = new Map();
+function traer(f, w) {
+  const clave = f + '|' + w;
+  if (!memo.has(clave)) memo.set(clave, traerReal(f, w));
+  return memo.get(clave);
+}
+async function traerReal(f, w) {
+  const t0 = performance.now();
+  try {
+    const r = await fetch(`${API}?f=${f}&p=${encodeURIComponent(w)}`);
+    const buf = await r.arrayBuffer();
+    const ct = r.headers.get('content-type') || '';
+    let cs = (ct.match(/charset=["']?([\w-]+)/i) || [])[1] || 'utf-8';
+    let texto = decodificar(buf, cs);
+    if (!/charset=/i.test(ct)) {
+      const m = texto.slice(0, 3000).match(/<meta[^>]+charset=["']?([\w-]+)/i);
+      if (m && !/utf-?8/i.test(m[1])) texto = decodificar(buf, m[1]);
+    }
+    diag(f, r.status, buf.byteLength, performance.now() - t0);
+    return { ok: r.ok, status: r.status, texto };
+  } catch (e) {
+    diag(f, 'error', 0, performance.now() - t0, e.message);
+    return { ok: false, status: 0, texto: '' };
+  }
+}
+function decodificar(buf, cs) {
+  try { return new TextDecoder(cs).decode(buf); } catch { return new TextDecoder('utf-8').decode(buf); }
+}
+const html = t => new DOMParser().parseFromString(t, 'text/html');
+
+/* ---------- Limpieza de listas de palabras ---------- */
+function limpiarPalabra(s) {
+  return String(s || '')
+    .replace(/\[\[|\]\]/g, '')
+    .replace(/\(.*?\)/g, '')
+    .replace(/[.;:·•]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function valida(s, lema) {
+  if (!s || s.length > 40) return false;
+  if (/[0-9:=<>{}|/]/.test(s)) return false;
+  if (s.split(' ').length > 4) return false;
+  if (norm(s) === norm(lema)) return false;
+  return true;
+}
+const partir = t => String(t).split(/[,;]/).map(limpiarPalabra);
+
+/* ========== Analizadores ========== */
+
+/* --- DLE a través de rae-api.com (JSON) --- */
+function analizarRae(res) {
+  if (!res.texto) return null;
+  let j; try { j = JSON.parse(res.texto); } catch { return null; }
+  const d = j && j.data;
+  const significados = (d && d.meanings) || [];
+  if (!j.ok || !significados.length) {
+    if (res.status >= 500) return null;
+    return { hay: false, sugerencias: (d && d.suggestions) || j.suggestions || [] };
+  }
+  const sin = [], ant = [];
+  const entradas = significados.map(m => ({
+    lema: m.lemma || d.word,
+    etim: (m.origin && (m.origin.text || m.origin.raw)) || '',
+    acep: (m.senses || []).map(s => {
+      const palabras = (lista, lista2) => [...(lista || []), ...((lista2 || []).map(x => (x && x.word) || x))];
+      sin.push(...palabras(s.synonyms, s.synonyms_v2));
+      ant.push(...palabras(s.antonyms, s.antonyms_v2));
+      let marcas = '';
+      if (s.raw && s.description) {
+        const i = s.raw.indexOf(s.description);
+        if (i > 0) marcas = s.raw.slice(0, i).replace(/^\s*\d+\.\s*/, '').trim();
+      }
+      if (!marcas && s.category) marcas = s.category;
+      return {
+        n: s.meaning_number,
+        marcas,
+        texto: s.description || (s.raw || '').replace(/^\s*\d+\.\s*/, ''),
+        ej: (s.examples || []).map(x => typeof x === 'string' ? x : (x && (x.text || x.raw)) || '').filter(Boolean),
+      };
+    }),
+  }));
+  return { hay: true, entradas, sin, ant };
+}
+
+/* --- DLE directo (respaldo si rae-api.com no responde) --- */
+function analizarDle(res) {
+  if (!res.ok || !res.texto) return { hay: false, sugerencias: [] };
+  const doc = html(res.texto);
+  const ps = doc.querySelectorAll('#resultados p[class^="j"], article p[class^="j"], ol.c-definitions > li, [class*="c-definitions__item"]');
+  if (!ps.length) return { hay: false, sugerencias: [] };
+  const lema = (doc.querySelector('#resultados header, article header, h1') || {}).textContent || '';
+  const acep = [...ps].map((p, i) => ({ n: i + 1, marcas: '', texto: p.textContent.replace(/^\s*\d+\.\s*/, '').replace(/\s+/g, ' ').trim(), ej: [] }));
+  // Sinónimos en el HTML: buscamos bloques que empiecen por «Sin.» / «Ant.»
+  const sin = [], ant = [];
+  doc.querySelectorAll('li, div, p').forEach(el => {
+    if (el.children.length > 30) return;
+    const t = el.textContent.replace(/\s+/g, ' ').trim();
+    if (/^Sin\.?:/.test(t) && t.length < 400) sin.push(...partir(t.replace(/^Sin\.?:/, '')));
+    else if (/^Ant\.?:/.test(t) && t.length < 400) ant.push(...partir(t.replace(/^Ant\.?:/, '')));
+  });
+  return { hay: true, entradas: [{ lema: lema.trim(), etim: '', acep }], sin, ant };
+}
+
+/* --- Panhispánico de dudas --- */
+function analizarDpd(res, palabra) {
+  if (res.status === 404) return { hay: false };
+  if (!res.ok || !res.texto) return null;
+  const doc = html(res.texto);
+  doc.querySelectorAll('script, style, noscript, nav, header, footer, form, button, svg, img, iframe, dialog').forEach(n => n.remove());
+  const objetivo = norm(palabra);
+  // Buscamos un encabezado o lema que empiece por la palabra
+  const candidatos = [...doc.querySelectorAll('h1, h2, h3, h4, [class*="lema"], [class*="entrada"] b, [class*="entry"] b, article b, article strong')];
+  const cab = candidatos.find(el => {
+    const t = norm(el.textContent);
+    return t && t.length < 120 && (t === objetivo || t.startsWith(objetivo + ' ') || t.startsWith(objetivo + '(') || t.startsWith(objetivo + '.') || t.startsWith(objetivo + ','));
+  });
+  if (!cab) return { hay: false };
+  // Subimos hasta un contenedor con texto suficiente
+  let cont = cab;
+  while (cont.parentElement && cont.parentElement !== doc.body && cont.textContent.trim().length < cab.textContent.trim().length + 80) cont = cont.parentElement;
+  const frag = sanear(cont);
+  // Quitamos la cita bibliográfica y restos de la página
+  frag.querySelectorAll('p, div, li').forEach(el => {
+    const t = el.textContent;
+    if (t.length < 500 && /(Asociación de Academias de la Lengua Española:|Buscador general|\[Consulta:|Dudas rápidas)/.test(t)) el.remove();
+  });
+  const texto = frag.textContent.trim();
+  if (texto.length < 30) return { hay: false };
+  return { hay: true, nodo: frag };
+}
+
+function sanear(origen) {
+  const PERMITIDAS = new Set(['P', 'I', 'EM', 'B', 'STRONG', 'SUP', 'SUB', 'UL', 'OL', 'LI', 'BR', 'SMALL', 'DIV', 'SPAN', 'BLOCKQUOTE']);
+  const raiz = document.createElement('div');
+  (function copiar(desde, hacia) {
+    desde.childNodes.forEach(n => {
+      if (n.nodeType === 3) { hacia.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName;
+      if (tag === 'A') {
+        const href = n.getAttribute('href') || '';
+        const m = href.match(/\/dpd\/([^?#/]+)/);
+        if (m) {
+          const w = decodeURIComponent(m[1]);
+          const a = document.createElement('a');
+          a.className = 'enl'; a.href = '?p=' + encodeURIComponent(w); a.dataset.w = w;
+          copiar(n, a); hacia.appendChild(a);
+        } else copiar(n, hacia);
+        return;
+      }
+      if (/^H[1-6]$/.test(tag)) {
+        const p = document.createElement('p'); p.className = 'lema-dpd'; copiar(n, p); hacia.appendChild(p); return;
+      }
+      if (PERMITIDAS.has(tag)) { const e = document.createElement(tag); copiar(n, e); hacia.appendChild(e); return; }
+      copiar(n, hacia);
+    });
+  })(origen, raiz);
+  return raiz;
+}
+
+/* --- María Moliner (elmariamoliner.es, 1.ª ed. 1966-67) --- */
+function analizarMoliner(res, palabra) {
+  if (!res.ok || !res.texto) return null;
+  const doc = html(res.texto);
+  doc.querySelectorAll('script, style, noscript, nav, header, footer, form, button, svg, img, iframe, dialog').forEach(n => n.remove());
+  const objetivo = norm(palabra);
+  const cab = [...doc.querySelectorAll('h1, h2, h3, h4, b, strong, [class*="lema"], [class*="entry"] > :first-child')].find(el => {
+    const t = norm(el.textContent).replace(/[.,:;]+$/, '');
+    return t && t.length < 80 && (t === objetivo || t.startsWith(objetivo + ' ') || t.startsWith(objetivo + ',') || t.startsWith(objetivo + ' ('));
+  });
+  if (!cab) return null;
+  let cont = cab;
+  while (cont.parentElement && cont.parentElement !== doc.body && cont.textContent.trim().length < cab.textContent.trim().length + 80) cont = cont.parentElement;
+  const nodo = sanear(cont);
+  nodo.querySelectorAll('p, div').forEach(el => { if (/Sin ánimo de lucro|errores de OCR|Descarga el dataset/i.test(el.textContent) && el.textContent.length < 400) el.remove(); });
+  if (nodo.textContent.trim().length < 30) return null;
+  nodo.className = 'dpd';
+  return { fuente: 'María Moliner · Diccionario de uso del español, 1.ª ed. (elmariamoliner.es)', nodo };
+}
+
+/* --- Espasa vía WordReference (definición) --- */
+function analizarWrDef(res) {
+  if (!res.ok || !res.texto) return null;
+  const doc = html(res.texto);
+  const zona = doc.querySelector('#otherDicts, #article, .entry, #articleWRD') || doc.body;
+  if (/no se ha encontrado|no encontramos|no hay resultados/i.test(zona.textContent.slice(0, 2000))) return null;
+  let items = [...zona.querySelectorAll('ol li')].map(li => li.textContent.replace(/\s+/g, ' ').trim()).filter(t => t.length > 3 && t.length < 600);
+  if (!items.length) return null;
+  return { fuente: 'Diccionario de la lengua española · Espasa (WordReference)', acep: items.map((t, i) => ({ n: i + 1, marcas: '', texto: t, ej: [] })) };
+}
+
+/* --- Wikcionario --- */
+function seccionEs(res) {
+  if (!res.ok || !res.texto) return '';
+  let j; try { j = JSON.parse(res.texto); } catch { return ''; }
+  const wt = j && j.parse && (j.parse.wikitext && (j.parse.wikitext['*'] ?? j.parse.wikitext));
+  if (typeof wt !== 'string') return '';
+  const partes = wt.split(/^==\s*\{\{lengua\|es\}\}\s*==\s*$/m);
+  if (partes.length < 2) return '';
+  return partes[1].split(/^==\s*\{\{lengua\|/m)[0];
+}
+function wikiTexto(s) {
+  s = s.replace(/<ref[^>]*\/>/g, '').replace(/<ref[\s\S]*?<\/ref>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  let antes;
+  do {
+    antes = s;
+    s = s.replace(/\{\{([^{}]*)\}\}/g, (_, c) => {
+      const p = c.split('|').map(x => x.trim());
+      const nombre = p[0].toLowerCase();
+      const pos = p.slice(1).filter(x => !x.includes('='));
+      if (nombre === 'plm' || nombre === 'impropia') return pos[0] || '';
+      if (nombre === 'l' || nombre === 'l+') return pos[1] || '';
+      return '';
+    });
+  } while (s !== antes);
+  return s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+function analizarWiktDef(res) {
+  const sec = seccionEs(res);
+  if (!sec) return null;
+  const acep = [];
+  sec.split('\n').forEach(l => {
+    const m = l.match(/^;\s*(\d+)\s*([^:]*):\s*(.+)$/);
+    if (m) {
+      const texto = wikiTexto(m[3]);
+      if (texto) acep.push({ n: +m[1], marcas: wikiTexto(m[2]), texto, ej: [] });
+    }
+  });
+  return acep.length ? { fuente: 'Wikcionario', acep } : null;
+}
+function analizarWiktSin(res, palabra) {
+  const sec = seccionEs(res);
+  const sin = [], ant = [];
+  if (!sec) return { sin, ant };
+  const re = /\{\{\s*(sin[oó]nimos?|ant[oó]nimos?)\s*\|([^{}]*)\}\}/gi;
+  let m;
+  while ((m = re.exec(sec))) {
+    const lista = m[2].split('|').filter(x => !x.includes('=')).map(limpiarPalabra);
+    (/^sin/i.test(m[1]) ? sin : ant).push(...lista);
+  }
+  sec.split('\n').forEach(l => {
+    const mm = l.match(/^\*\s*'''\s*(Sinónimos?|Antónimos?)\s*'''\s*:?\s*(.+)$/i);
+    if (mm) (/^sin/i.test(mm[1]) ? sin : ant).push(...partir(wikiTexto(mm[2])));
+  });
+  return { sin, ant };
+}
+
+/* --- Sinónimos de WordReference --- */
+function analizarWrSin(res) {
+  const sin = [], ant = [];
+  if (!res.ok || !res.texto) return { sin, ant };
+  const doc = html(res.texto);
+  const zonas = doc.querySelectorAll('.trans');
+  const lis = zonas.length ? [...zonas].flatMap(z => [...z.querySelectorAll('li')]) : [...doc.querySelectorAll('#article li')];
+  lis.forEach(li => {
+    const t = li.textContent.replace(/\s+/g, ' ').trim();
+    if (/^ant[oó]nimos?\s*:/i.test(t)) ant.push(...partir(t.replace(/^[^:]*:/, '')));
+    else if (/^(palabras relacionadas|v[eé]ase|tambi[eé]n)/i.test(t)) return;
+    else sin.push(...partir(t.replace(/^sin[oó]nimos?\s*:/i, '')));
+  });
+  return { sin, ant };
+}
+
+/* --- sinonimos.com --- */
+function analizarSinCom(res) {
+  const sin = [], ant = [];
+  if (!res.ok || !res.texto) return { sin, ant };
+  const doc = html(res.texto);
+  const porClase = (sel) => [...doc.querySelectorAll(sel)].map(a => limpiarPalabra(a.textContent));
+  if (doc.querySelector('a.sinonimo, a.antonimo')) {
+    sin.push(...porClase('a.sinonimo')); ant.push(...porClase('a.antonimo'));
+    return { sin, ant };
+  }
+  const titulo = re => [...doc.querySelectorAll('h1,h2,h3,h4,h5,p,div,span,strong,b')]
+    .find(el => el.textContent.trim().length < 80 && re.test(el.textContent.trim()));
+  const hSin = titulo(/^Sin[oó]nimos de/i);
+  const hAnt = titulo(/^Ant[oó]nimos de/i);
+  const despues = (a, b) => a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  doc.querySelectorAll('a').forEach(a => {
+    const href = a.getAttribute('href') || '';
+    if (!/sinonimo|antonimo|palabra=/i.test(href)) return;
+    const w = limpiarPalabra(a.textContent);
+    if (hAnt && despues(hAnt, a)) ant.push(w);
+    else if (hSin && despues(hSin, a)) sin.push(w);
+  });
+  return { sin, ant };
+}
+
+/* ---------- Fusión sin duplicados ---------- */
+function fusionar(listas, palabra) {
+  const mapa = new Map(); let orden = 0;
+  listas.forEach(lista => {
+    const vistas = new Set();
+    lista.forEach(w => {
+      w = limpiarPalabra(w);
+      if (!valida(w, palabra)) return;
+      const k = w.toLowerCase();
+      if (vistas.has(k)) return; vistas.add(k);
+      if (!mapa.has(k)) mapa.set(k, { w, n: 0, o: orden++ });
+      mapa.get(k).n++;
+    });
+  });
+  return [...mapa.values()].sort((a, b) => b.n - a.n || a.o - b.o).map(x => x.w);
+}
+
+/* ========== Pintado ========== */
+function estado(id, txt) { const d = $(id).closest('details'); d.querySelector('.estado').innerHTML = txt; }
+
+function pintarEntradas(cont, entradas) {
+  cont.innerHTML = entradas.map(e => `
+    <div class="entrada">
+      ${e.lema ? `<h2>${esc(e.lema)}</h2>` : ''}
+      ${e.etim ? `<p class="etim">${esc(e.etim)}</p>` : ''}
+      <ol class="acep">${e.acep.map(a => `
+        <li><span class="num">${esc(a.n ?? '')}${a.n != null ? '.' : ''}</span>${a.marcas ? `<span class="marcas">${esc(a.marcas)}</span> ` : ''}${esc(a.texto)}${a.ej.map(x => `<span class="ej">${esc(x)}</span>`).join('')}</li>`).join('')}
+      </ol>
+    </div>`).join('');
+}
+
+function listaPalabras(ws) {
+  return `<ul class="palabras">${ws.map(w => `<li><a class="pal" href="?p=${encodeURIComponent(w)}" data-w="${esc(w)}">${esc(w)}</a></li>`).join('')}</ul>`;
+}
+
+/* ========== Búsqueda ========== */
+let turno = 0;
+
+async function buscar(entrada, apilar = true) {
+  const palabra = entrada.trim().replace(/\s+/g, ' ');
+  if (!palabra) return;
+  const yo = ++turno;
+  const vigente = () => yo === turno;
+
+  $('#q').value = palabra; $('#f').classList.add('con-texto'); $('#q').blur();
+  if (apilar) history.pushState({ p: palabra }, '', '?p=' + encodeURIComponent(palabra) + (DIAG ? '&diag' : ''));
+  document.title = palabra + ' · Vocablo';
+  $('#portada').hidden = true; $('#resultado').hidden = false;
+  $('#titulo').textContent = palabra; $('#nota').textContent = '';
+  window.scrollTo({ top: 0 });
+  diagFilas.length = 0;
+
+  ['#c-sig', '#c-dpd', '#c-sin'].forEach(id => { $(id).innerHTML = ''; estado(id, CARGA); });
+  $('#d-otro').hidden = true; $('#c-otro').innerHTML = '';
+
+  const w = palabra.toLowerCase();
+  // Lanzamos todo en paralelo
+  const pRae = traer('rae', w);
+  const pDpd = traer('dpd', w);
+  const pWrSin = traer('wrsin', w);
+  const pSinCom = traer('sincom', w);
+  const pWikt = traer('wikt', w);
+
+  /* Significado + otro diccionario */
+  const tareaDle = (async () => {
+    let dle = analizarRae(await pRae);
+    if (!dle) { diagParse('rae', 'sin respuesta útil; se usa dle.rae.es'); dle = analizarDle(await traer('dle', w)); }
+    if (!vigente()) return dle;
+    const c = $('#c-sig');
+    if (dle.hay) {
+      pintarEntradas(c, dle.entradas);
+      estado('#c-sig', '');
+      diagParse('dle', `${dle.entradas.length} entradas, ${dle.sin.length} sin., ${dle.ant.length} ant.`);
+    } else {
+      const sug = (dle.sugerencias || []).filter(Boolean).slice(0, 12);
+      c.innerHTML = `<p class="vacio">La palabra no figura en el Diccionario de la lengua española.</p>` +
+        (sug.length ? `<p class="aviso">Formas próximas en el DLE:</p>${listaPalabras(sug)}` : '');
+      estado('#c-sig', 'sin entrada');
+      // Otro diccionario
+      const otro = $('#d-otro'); otro.hidden = false;
+      const co = $('#c-otro'); estado('#c-otro', CARGA);
+      let alt = analizarMoliner(await traer('moliner', w), w);
+      diagParse('moliner', alt ? 'entrada encontrada' : 'sin entrada reconocible');
+      if (!alt) alt = analizarWrDef(await traer('wrdef', w));
+      if (!alt) alt = analizarWiktDef(await pWikt);
+      if (!vigente()) return dle;
+      if (alt) {
+        co.innerHTML = `<p class="origen">${esc(alt.fuente)}</p>`;
+        if (alt.nodo) co.appendChild(alt.nodo);
+        else { const d = document.createElement('div'); pintarEntradas(d, [{ lema: '', etim: '', acep: alt.acep }]); co.appendChild(d); }
+        estado('#c-otro', '');
+      } else {
+        co.innerHTML = '<p class="vacio">Tampoco aparece en los otros diccionarios consultados.</p>';
+        estado('#c-otro', 'sin entrada');
+      }
+    }
+    return dle;
+  })();
+
+  /* Panhispánico de dudas */
+  (async () => {
+    const r = analizarDpd(await pDpd, w);
+    if (!vigente()) return;
+    const c = $('#c-dpd');
+    if (r && r.hay) { c.innerHTML = ''; c.appendChild(r.nodo); estado('#c-dpd', ''); }
+    else { c.innerHTML = '<p class="vacio">Sin entrada propia en el Diccionario panhispánico de dudas.</p>'; estado('#c-dpd', r ? 'sin entrada' : 'no disponible'); }
+  })();
+
+  /* Sinónimos y antónimos */
+  (async () => {
+    const [dle, wr, sc, wk] = await Promise.all([
+      tareaDle.catch(() => null),
+      pWrSin.then(analizarWrSin).catch(() => ({ sin: [], ant: [] })),
+      pSinCom.then(analizarSinCom).catch(() => ({ sin: [], ant: [] })),
+      pWikt.then(r => analizarWiktSin(r, w)).catch(() => ({ sin: [], ant: [] })),
+    ]);
+    if (!vigente()) return;
+    const rae = (dle && dle.hay) ? dle : { sin: [], ant: [] };
+    diagParse('wrsin', `${wr.sin.length} sin., ${wr.ant.length} ant.`);
+    diagParse('sincom', `${sc.sin.length} sin., ${sc.ant.length} ant.`);
+    diagParse('wikt', `${wk.sin.length} sin., ${wk.ant.length} ant.`);
+    const sin = fusionar([rae.sin, wr.sin, sc.sin, wk.sin], w);
+    const sinSet = new Set(sin.map(x => x.toLowerCase()));
+    const ant = fusionar([rae.ant, wr.ant, sc.ant, wk.ant], w).filter(x => !sinSet.has(x.toLowerCase()));
+    const c = $('#c-sin');
+    let h = '';
+    h += `<h3 class="sub">Sinónimos</h3>` + (sin.length ? listaPalabras(sin) : '<p class="vacio" style="margin-bottom:24px">No se han encontrado sinónimos.</p>');
+    h += `<h3 class="sub">Antónimos</h3>` + (ant.length ? listaPalabras(ant) : '<p class="vacio">No se han encontrado antónimos.</p>');
+    c.innerHTML = h;
+    estado('#c-sin', sin.length || ant.length ? `${sin.length} · ${ant.length}` : '');
+  })();
+}
+
+/* ---------- Eventos ---------- */
+$('#f').addEventListener('submit', e => { e.preventDefault(); buscar($('#q').value); });
+$('#q').addEventListener('input', () => $('#f').classList.toggle('con-texto', !!$('#q').value));
+$('#limpiar').addEventListener('click', () => { $('#q').value = ''; $('#f').classList.remove('con-texto'); $('#q').focus(); });
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[data-w]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  buscar(a.dataset.w);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== $('#q')) { e.preventDefault(); $('#q').focus(); $('#q').select(); }
+});
+
+window.addEventListener('popstate', () => {
+  const p = new URLSearchParams(location.search).get('p');
+  if (p) buscar(p, false);
+  else { $('#resultado').hidden = true; $('#portada').hidden = false; $('#q').value = ''; document.title = 'Vocablo'; }
+});
+
+const inicial = new URLSearchParams(location.search).get('p');
+if (inicial) buscar(inicial, false); else $('#q').focus();
+})();
+</script>
+</body>
+</html>
