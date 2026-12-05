@@ -49,6 +49,12 @@ export async function onRequestGet({ request }) {
     if (comoTexto) {
       // Diagnóstico: el código fuente como cadena JSON, para poder leerlo literalmente
       const texto = new TextDecoder().decode(cuerpo);
+      const cerca = url.searchParams.get('cerca');
+      if (cerca) {
+        const trozos = []; let i = -1;
+        while (trozos.length < 6 && (i = texto.indexOf(cerca, i + 1)) !== -1) { trozos.push({ en: i, html: texto.slice(Math.max(0, i - 300), i + 1500) }); i += 1500; }
+        return Response.json({ destino, estado: r.status, longitud: texto.length, trozos }, { headers: { 'Cache-Control': 'no-store' } });
+      }
       const desde = Math.max(0, parseInt(url.searchParams.get('desde') || '0', 10) || 0);
       return Response.json({ destino, estado: r.status, tipo: r.headers.get('content-type'), longitud: texto.length, desde, fuente: texto.slice(desde, desde + 15000) },
         { headers: { 'Cache-Control': 'no-store' } });
