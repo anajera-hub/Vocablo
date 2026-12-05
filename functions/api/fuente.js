@@ -46,10 +46,17 @@ export async function onRequestGet({ request }) {
       cf: { cacheTtl: 60 * 60 * 24 * 7, cacheEverything: true }, // una semana en la caché de Cloudflare
     });
     const cuerpo = await r.arrayBuffer();
+    if (comoTexto) {
+      // Diagnóstico: el código fuente como cadena JSON, para poder leerlo literalmente
+      const texto = new TextDecoder().decode(cuerpo);
+      const desde = Math.max(0, parseInt(url.searchParams.get('desde') || '0', 10) || 0);
+      return Response.json({ destino, estado: r.status, tipo: r.headers.get('content-type'), longitud: texto.length, desde, fuente: texto.slice(desde, desde + 15000) },
+        { headers: { 'Cache-Control': 'no-store' } });
+    }
     return new Response(cuerpo, {
       status: r.status,
       headers: {
-        'Content-Type': comoTexto ? 'text/plain; charset=utf-8' : (r.headers.get('content-type') || 'text/plain'),
+        'Content-Type': r.headers.get('content-type') || 'text/plain',
         'Cache-Control': r.ok ? 'public, max-age=86400' : 'no-store',
         'X-Origen': destino,
       },
