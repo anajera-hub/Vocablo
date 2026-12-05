@@ -363,7 +363,7 @@ function analizarMoliner(res) {
     (e.acepciones || []).forEach(a => {
       if (a.sinonimos) sin.push(...partir(String(a.sinonimos).replace(/^\s*(sin[oó]nimos?|⇒|=)\s*:?/i, '')));
       const ej = a.ejemplos ? [String(a.ejemplos)] : [];
-      if (a.definicion) acep.push({ n: acep.length + 1, marcas: '', texto: String(a.definicion), ej });
+      if (a.definicion) acep.push({ n: acep.length + 1, marcas: a.nivel_uso ? String(a.nivel_uso) : '', texto: String(a.definicion), ej });
       (a.sub_acepciones || []).forEach(sa => { if (sa && sa.definicion) acep.push({ n: null, marcas: '', texto: '· ' + sa.definicion, ej: [] }); });
     });
     return { lema: e.lema + (e.homologo && ents.length > 1 ? ' (' + e.homologo + ')' : ''), etim: '', acep };
