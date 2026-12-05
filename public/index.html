@@ -103,6 +103,28 @@
   .cargando i:nth-child(2) { animation-delay: .15s; } .cargando i:nth-child(3) { animation-delay: .3s; }
   @keyframes lat { 0%,100% { opacity: .2 } 50% { opacity: .9 } }
 
+  /* Favoritas */
+  .lema-fila { display: flex; align-items: center; gap: 12px; }
+  button.icono { border: 0; background: none; color: var(--tenue); padding: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; font: inherit; }
+  button.icono:hover { color: var(--tinta); }
+  button.estrella[aria-pressed="true"] { color: var(--acento); }
+  button.estrella[aria-pressed="true"] path { fill: currentColor; }
+  #btn-favs .cuenta { font-family: var(--sans); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #velo { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 20; }
+  #panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 100%); z-index: 21;
+    background: var(--papel); border-left: 1px solid var(--linea); display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top); box-shadow: -8px 0 24px rgba(0,0,0,.08);
+  }
+  #velo[hidden], #panel[hidden] { display: none; }
+  .panel-cab { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--linea); }
+  .panel-cab h2 { margin: 0; font-family: var(--sans); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--tenue); font-weight: 500; }
+  #lista-favs { list-style: none; margin: 0; padding: 6px 0 calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; flex: 1; }
+  #lista-favs li { display: flex; align-items: center; padding: 0 8px 0 20px; }
+  #lista-favs li a { flex: 1; padding: 9px 0; color: var(--tinta); text-decoration: none; font-size: 18px; }
+  #lista-favs li a:hover { color: var(--acento); }
+  #lista-favs li + li { border-top: 1px solid var(--linea); }
+  #lista-favs .vacio { padding: 16px 20px; display: block; }
   .portada { margin-top: 60px; color: var(--tenue); font-style: italic; text-align: center; }
 
   /* Diagnóstico (?diag=1) */
@@ -129,6 +151,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </form>
+    <button class="icono" type="button" id="btn-favs" aria-label="Ver favoritas" title="Favoritas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h10a1 1 0 0 1 1 1V21l-6-4-6 4V4.5a1 1 0 0 1 1-1z"/></svg><span class="cuenta"></span></button>
   </div>
 </header>
 
@@ -136,7 +159,7 @@
   <p class="portada" id="portada">Escriba una palabra y pulse Intro.</p>
 
   <div id="resultado" hidden>
-    <div class="lema"><h1 id="titulo"></h1><div class="nota" id="nota"></div></div>
+    <div class="lema"><div class="lema-fila"><h1 id="titulo"></h1><button class="icono estrella" type="button" id="estrella" aria-pressed="false" aria-label="Guardar en favoritas" title="Guardar en favoritas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></button></div><div class="nota" id="nota"></div></div>
 
     <details data-k="sig" open>
       <summary>__CHEV__<span>Significado · DLE</span><span class="estado"></span></summary>
@@ -161,6 +184,12 @@
 
   <div id="diag" hidden></div>
 </main>
+
+<div id="velo" hidden></div>
+<aside id="panel" hidden aria-label="Favoritas">
+  <div class="panel-cab"><h2>Favoritas</h2><button class="icono" type="button" id="cerrar-panel" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <ul id="lista-favs"></ul>
+</aside>
 
 <script>
 (() => {
@@ -535,6 +564,7 @@ async function buscar(entrada, apilar = true) {
   $('#q').value = palabra; $('#f').classList.add('con-texto'); $('#q').blur();
   if (apilar) history.pushState({ p: palabra }, '', '?p=' + encodeURIComponent(palabra) + (DIAG ? '&diag' : ''));
   document.title = palabra + ' · Vocablo';
+  palabraActual = palabra; if (typeof pintarFavs === 'function') pintarFavs();
   $('#portada').hidden = true; $('#resultado').hidden = false;
   $('#titulo').textContent = palabra; $('#nota').textContent = '';
   window.scrollTo({ top: 0 });
@@ -646,6 +676,45 @@ window.addEventListener('popstate', () => {
   if (p) buscar(p, false);
   else { $('#resultado').hidden = true; $('#portada').hidden = false; $('#q').value = ''; document.title = 'Vocablo'; }
 });
+
+/* ---------- Favoritas (se guardan en este navegador) ---------- */
+const CLAVE_FAVS = 'vocablo.favoritas';
+let favs = [];
+try { favs = JSON.parse(localStorage.getItem(CLAVE_FAVS) || '[]'); if (!Array.isArray(favs)) favs = []; } catch { favs = []; }
+const guardarFavs = () => { try { localStorage.setItem(CLAVE_FAVS, JSON.stringify(favs)); } catch {} };
+const esFav = w => favs.some(f => f.p === w.toLowerCase());
+let palabraActual = '';
+
+function pintarFavs() {
+  $('#btn-favs .cuenta').textContent = favs.length || '';
+  const e = $('#estrella');
+  const activa = !!palabraActual && esFav(palabraActual);
+  e.setAttribute('aria-pressed', activa);
+  e.title = e.ariaLabel = activa ? 'Quitar de favoritas' : 'Guardar en favoritas';
+  const ord = [...favs].sort((a, b) => a.p.localeCompare(b.p, 'es'));
+  $('#lista-favs').innerHTML = ord.length
+    ? ord.map(f => `<li><a href="?p=${encodeURIComponent(f.p)}" data-w="${esc(f.p)}">${esc(f.p)}</a><button class="icono quitar" type="button" data-quitar="${esc(f.p)}" aria-label="Quitar ${esc(f.p)}"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg></button></li>`).join('')
+    : '<li><span class="vacio">Aún no hay palabras guardadas. Use la estrella junto a una palabra para añadirla.</span></li>';
+}
+$('#estrella').addEventListener('click', () => {
+  if (!palabraActual) return;
+  const k = palabraActual.toLowerCase();
+  favs = esFav(k) ? favs.filter(f => f.p !== k) : [...favs, { p: k, t: Date.now() }];
+  guardarFavs(); pintarFavs();
+});
+const abrirPanel = () => { $('#panel').hidden = false; $('#velo').hidden = false; };
+const cerrarPanel = () => { $('#panel').hidden = true; $('#velo').hidden = true; };
+$('#btn-favs').addEventListener('click', () => $('#panel').hidden ? abrirPanel() : cerrarPanel());
+$('#cerrar-panel').addEventListener('click', cerrarPanel);
+$('#velo').addEventListener('click', cerrarPanel);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPanel(); });
+$('#lista-favs').addEventListener('click', e => {
+  const b = e.target.closest('[data-quitar]');
+  if (b) { favs = favs.filter(f => f.p !== b.dataset.quitar); guardarFavs(); pintarFavs(); return; }
+  if (e.target.closest('a[data-w]')) cerrarPanel();
+});
+window.addEventListener('storage', e => { if (e.key === CLAVE_FAVS) { try { favs = JSON.parse(e.newValue || '[]'); } catch {} pintarFavs(); } });
+pintarFavs();
 
 const inicial = new URLSearchParams(location.search).get('p');
 if (inicial) buscar(inicial, false); else $('#q').focus();
